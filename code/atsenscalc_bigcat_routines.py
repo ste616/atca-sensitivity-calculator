@@ -129,51 +129,91 @@ def frequencyBand(freq):
     return None
 
 def makeTemplate(centreFreq, bandwidth, channelWidth):
-    # Make a blank spectrum that covers the specified frequency range with
-    # the correct channel resolution.
-    c = []
-    v = []
-    f = []
-    n = []
-    x = []
-    p = []
-    if (type(bandwidth) is float):
-        lowFreq = centreFreq - (bandwidth - channelWidth) / 2 
-        highFreq = centreFreq + (bandwidth - channelWidth) / 2
-    elif (type(bandwidth) is list):
+    if isinstance(bandwidth, float):
+        lowFreq = centreFreq - (bandwidth - channelWidth) / 2.0
+        highFreq = centreFreq + (bandwidth - channelWidth) / 2.0
+    elif isinstance(bandwidth, list):
         lowFreq = centreFreq - bandwidth[0]
         highFreq = centreFreq + bandwidth[1]
-    cFreq = lowFreq
-    chanNum = 1
-    while (cFreq <= highFreq):
-        c.append(cFreq)
-        v.append(0.0)
-        n.append(0)
-        f.append(False)
-        p.append(0.0)
-        x.append(chanNum)
-        cFreq += channelWidth
-        chanNum += 1
-    nx = np.array(x)
-    for i in range(0, len(sideBands['LSB'])):
-        if ((centreFreq >= sideBands['LSB'][i][0]) and
-            (centreFreq <= sideBands['LSB'][i][1])):
-            # This band is LSB, so we flip the channel numbers.
+        
+    num_channels = int(np.floor((highFreq - lowFreq) / channelWidth)) + 1
+    
+    c = lowFreq + np.arange(num_channels) * channelWidth
+    v = np.zeros(num_channels)
+    n = np.zeros(num_channels, dtype=int)
+    f = [False] * num_channels
+    p = [0.0] * num_channels
+    nx = np.arange(1, num_channels + 1)
+    
+    for i in range(len(sideBands['LSB'])):
+        if sideBands['LSB'][i][0] <= centreFreq <= sideBands['LSB'][i][1]:
             nx = nx[::-1]
             break
 
-    return { 'centreFrequency': np.array(c), 'value': np.array(v),
-             'count': np.array(n), 'flags': f,
+    return { 'centreFrequency': c, 'value': v,
+             'count': n, 'flags': f,
              'flaggedBandwidth': p,
              'channelWidth': channelWidth, 'channelNumber': nx }
 
+#def makeTemplate(centreFreq, bandwidth, channelWidth):
+#    # Make a blank spectrum that covers the specified frequency range with
+#    # the correct channel resolution.
+#    c = []
+#    v = []
+#    f = []
+#    n = []
+#    x = []
+#    p = []
+#    if (type(bandwidth) is float):
+#        lowFreq = centreFreq - (bandwidth - channelWidth) / 2 
+#        highFreq = centreFreq + (bandwidth - channelWidth) / 2
+#    elif (type(bandwidth) is list):
+#        lowFreq = centreFreq - bandwidth[0]
+#        highFreq = centreFreq + bandwidth[1]
+#    cFreq = lowFreq
+#    chanNum = 1
+#    while (cFreq <= highFreq):
+#        c.append(cFreq)
+#        v.append(0.0)
+#        n.append(0)
+#        f.append(False)
+#        p.append(0.0)
+#        x.append(chanNum)
+#        cFreq += channelWidth
+#        chanNum += 1
+#    nx = np.array(x)
+#    for i in range(0, len(sideBands['LSB'])):
+#        if ((centreFreq >= sideBands['LSB'][i][0]) and
+#            (centreFreq <= sideBands['LSB'][i][1])):
+#            # This band is LSB, so we flip the channel numbers.
+#            nx = nx[::-1]
+#            break
+#
+#    return { 'centreFrequency': np.array(c), 'value': np.array(v),
+#             'count': np.array(n), 'flags': f,
+#             'flaggedBandwidth': p,
+#             'channelWidth': channelWidth, 'channelNumber': nx }
+
 def averageTemplate(template):
-    # Return the average unflagged value of a template.
-    varr = np.array([])
-    for i in range(0, len(template['value'])):
-        if (template['flags'][i] == False):
-            varr = np.append(varr, template['value'][i])
-    return np.mean(varr)
+    # Convert lists to arrays for fast boolean masking
+    vals = np.asarray(template['value'])
+    flags = np.asarray(template['flags'], dtype=bool)
+    
+    # Use bitwise NOT (~) to select only values where flags are False
+    valid_vals = vals[~flags]
+    
+    # Return the mean, handling the edge case of an entirely flagged template
+    if len(valid_vals) == 0:
+        return 0.0
+    return np.mean(valid_vals)
+
+#def averageTemplate(template):
+#    # Return the average unflagged value of a template.
+#    varr = np.array([])
+#    for i in range(0, len(template['value'])):
+#        if (template['flags'][i] == False):
+#            varr = np.append(varr, template['value'][i])
+#    return np.mean(varr)
 
 def getFreq(item):
     return item[0]
@@ -358,85 +398,170 @@ def templateInterpolate(t):
     # And then interpolate.
     iv = np.interp(rf, cf, vs)
     t['value'][zeroes] = iv
-    
+
 def templateFill(srcTemplate, destTemplate):
-    # Fill in a template spectrum with values from another template, and do it with
-    # a single pass of each array (no looping).
+    # 1. PRE-CALCULATE BOUNDARIES TO AVOID FUNCTION CALLS IN THE LOOP
+    src_freq = np.array(srcTemplate['centreFrequency'])
+    dest_freq = np.array(destTemplate['centreFrequency'])
+    src_width = srcTemplate['channelWidth']
+    dest_width = destTemplate['channelWidth']
+    
+    # Create boundary arrays instantly using NumPy
+    src_low = src_freq - (src_width / 2.0)
+    src_high = src_freq + (src_width / 2.0)
+    dest_low = dest_freq - (dest_width / 2.0)
+    dest_high = dest_freq + (dest_width / 2.0)
+    
+    src_len = len(src_freq)
+    dest_len = len(dest_freq)
+    
     i = 0 # The index of the destination template bin
     j = 0 # The index of the source template bin
-    sfs = lowHigh(srcTemplate['centreFrequency'][j], srcTemplate['channelWidth'])
-    dfs = lowHigh(destTemplate['centreFrequency'][i], destTemplate['channelWidth'])
-    while (i < len(destTemplate['centreFrequency']) and
-           j < len(srcTemplate['centreFrequency'])):
-        if (overlaps(dfs, sfs)):
+    
+    # 2. OPTIMIZED TWO-POINTER LOOP (No function calls overhead)
+    while i < dest_len and j < src_len:
+        # Inline overlap logic: dest_low < src_high AND dest_high > src_low
+        if dest_low[i] < src_high[j] and dest_high[i] > src_low[j]:
             destTemplate['value'][i] += srcTemplate['value'][j]
             destTemplate['count'][i] += 1
-            if (destTemplate['count'][i] > 1):
-                if (destTemplate['count'][i] == 2):
-                    t = [ destTemplate['flags'][i], srcTemplate['flags'][j] ]
+            
+            if destTemplate['count'][i] > 1:
+                if destTemplate['count'][i] == 2:
+                    t = [destTemplate['flags'][i], srcTemplate['flags'][j]]
                     destTemplate['flags'][i] = t
                 else:
                     destTemplate['flags'][i].append(srcTemplate['flags'][j])
             else:
                 destTemplate['flags'][i] = srcTemplate['flags'][j]
+            
             j += 1
-            if (j < len(srcTemplate['centreFrequency'])):
-                sfs = lowHigh(srcTemplate['centreFrequency'][j], srcTemplate['channelWidth'])
-        elif (srcTemplate['centreFrequency'][j] < destTemplate['centreFrequency'][i]):
+        elif src_freq[j] < dest_freq[i]:
             j += 1
-            if (j < len(srcTemplate['centreFrequency'])):
-                sfs = lowHigh(srcTemplate['centreFrequency'][j], srcTemplate['channelWidth'])
         else:
             i += 1
-            if (i < len(destTemplate['centreFrequency'])):
-                dfs = lowHigh(destTemplate['centreFrequency'][i], destTemplate['channelWidth'])
 
     templateAverage(destTemplate)
 
-    # Check that the edges aren't empty
+    # 3. OPTIMIZED EDGE INTERPOLATION
     # Bottom edge.
-    if (destTemplate['count'][0] == 0):
-        # Have to interpolate from the source template.
-        dfs = lowHigh(destTemplate['centreFrequency'][0], destTemplate['channelWidth'])
+    if destTemplate['count'][0] == 0:
         j = 0
-        sfs = lowHigh(srcTemplate['centreFrequency'][j], srcTemplate['channelWidth'])
-        while (sfs['high'] < dfs['low']):
+        # Use pre-calculated arrays
+        while src_high[j] < dest_low[0]:
             j += 1
-            sfs = lowHigh(srcTemplate['centreFrequency'][j], srcTemplate['channelWidth'])
-        j -= 1 # Because the breaking point is when the frequency goes too high.
+        j -= 1 
         i = 1
-        while (i < (len(destTemplate['count']) - 1) and destTemplate['count'][i] == 0):
+        
+        while i < (dest_len - 1) and destTemplate['count'][i] == 0:
             i += 1
-        destTemplate['value'][0] = linearInterpolate({ 'value': srcTemplate['value'][j],
-                                                       'frequency': srcTemplate['centreFrequency'][j] },
-                                                     { 'value': destTemplate['value'][i],
-                                                       'frequency': destTemplate['centreFrequency'][i] },
-                                                     { 'frequency': destTemplate['centreFrequency'][0] } )
+            
+        destTemplate['value'][0] = linearInterpolate(
+            { 'value': srcTemplate['value'][j], 'frequency': srcTemplate['centreFrequency'][j] },
+            { 'value': destTemplate['value'][i], 'frequency': destTemplate['centreFrequency'][i] },
+            { 'frequency': destTemplate['centreFrequency'][0] } 
+        )
         destTemplate['count'][0] = 1
+
     # Top edge.
-    if (destTemplate['count'][-1] == 0):
-        dfs = lowHigh(destTemplate['centreFrequency'][-1], destTemplate['channelWidth'])
+    if destTemplate['count'][-1] == 0:
         j = 0
-        sfs = lowHigh(srcTemplate['centreFrequency'][j], srcTemplate['channelWidth'])
-        while (sfs['high'] <= dfs['low']):
+        while src_high[j] <= dest_low[-1]:
             j += 1
-            if (j < len(srcTemplate['centreFrequency'])):
-                sfs = lowHigh(srcTemplate['centreFrequency'][j], srcTemplate['channelWidth'])
-            else:
+            if j >= src_len:
                 j -= 1
                 break
-        # Break point is fine this time.
+                
         i = -2
-        while (destTemplate['count'][i] == 0 and (abs(i) < (len(destTemplate['centreFrequency'])))):
+        while destTemplate['count'][i] == 0 and abs(i) < dest_len:
             i -= 1
-        destTemplate['value'][-1] = linearInterpolate({ 'value': srcTemplate['value'][j],
-                                                        'frequency': srcTemplate['centreFrequency'][j] },
-                                                      { 'value': destTemplate['value'][i],
-                                                        'frequency': destTemplate['centreFrequency'][i] },
-                                                      { 'frequency': destTemplate['centreFrequency'][-1] } )
+            
+        destTemplate['value'][-1] = linearInterpolate(
+            { 'value': srcTemplate['value'][j], 'frequency': srcTemplate['centreFrequency'][j] },
+            { 'value': destTemplate['value'][i], 'frequency': destTemplate['centreFrequency'][i] },
+            { 'frequency': destTemplate['centreFrequency'][-1] } 
+        )
         destTemplate['count'][-1] = 1
 
     templateInterpolate(destTemplate)
+    
+#def templateFill(srcTemplate, destTemplate):
+#    # Fill in a template spectrum with values from another template, and do it with
+#    # a single pass of each array (no looping).
+#    i = 0 # The index of the destination template bin
+#    j = 0 # The index of the source template bin
+#    sfs = lowHigh(srcTemplate['centreFrequency'][j], srcTemplate['channelWidth'])
+#    dfs = lowHigh(destTemplate['centreFrequency'][i], destTemplate['channelWidth'])
+#    while (i < len(destTemplate['centreFrequency']) and
+#           j < len(srcTemplate['centreFrequency'])):
+#        if (overlaps(dfs, sfs)):
+#            destTemplate['value'][i] += srcTemplate['value'][j]
+#            destTemplate['count'][i] += 1
+#            if (destTemplate['count'][i] > 1):
+#                if (destTemplate['count'][i] == 2):
+#                    t = [ destTemplate['flags'][i], srcTemplate['flags'][j] ]
+#                    destTemplate['flags'][i] = t
+#                else:
+#                    destTemplate['flags'][i].append(srcTemplate['flags'][j])
+#            else:
+#                destTemplate['flags'][i] = srcTemplate['flags'][j]
+#            j += 1
+#            if (j < len(srcTemplate['centreFrequency'])):
+#                sfs = lowHigh(srcTemplate['centreFrequency'][j], srcTemplate['channelWidth'])
+#        elif (srcTemplate['centreFrequency'][j] < destTemplate['centreFrequency'][i]):
+#            j += 1
+#            if (j < len(srcTemplate['centreFrequency'])):
+#                sfs = lowHigh(srcTemplate['centreFrequency'][j], srcTemplate['channelWidth'])
+#        else:
+#            i += 1
+#            if (i < len(destTemplate['centreFrequency'])):
+#                dfs = lowHigh(destTemplate['centreFrequency'][i], destTemplate['channelWidth'])
+#
+#    templateAverage(destTemplate)
+#
+#    # Check that the edges aren't empty
+#    # Bottom edge.
+#    if (destTemplate['count'][0] == 0):
+#        # Have to interpolate from the source template.
+#        dfs = lowHigh(destTemplate['centreFrequency'][0], destTemplate['channelWidth'])
+#        j = 0
+#        sfs = lowHigh(srcTemplate['centreFrequency'][j], srcTemplate['channelWidth'])
+#        while (sfs['high'] < dfs['low']):
+#            j += 1
+#            sfs = lowHigh(srcTemplate['centreFrequency'][j], srcTemplate['channelWidth'])
+#        j -= 1 # Because the breaking point is when the frequency goes too high.
+#        i = 1
+#        while (i < (len(destTemplate['count']) - 1) and destTemplate['count'][i] == 0):
+#            i += 1
+#        destTemplate['value'][0] = linearInterpolate({ 'value': srcTemplate['value'][j],
+#                                                       'frequency': srcTemplate['centreFrequency'][j] },
+#                                                     { 'value': destTemplate['value'][i],
+#                                                       'frequency': destTemplate['centreFrequency'][i] },
+#                                                     { 'frequency': destTemplate['centreFrequency'][0] } )
+#        destTemplate['count'][0] = 1
+#    # Top edge.
+#    if (destTemplate['count'][-1] == 0):
+#        dfs = lowHigh(destTemplate['centreFrequency'][-1], destTemplate['channelWidth'])
+#        j = 0
+#        sfs = lowHigh(srcTemplate['centreFrequency'][j], srcTemplate['channelWidth'])
+#        while (sfs['high'] <= dfs['low']):
+#            j += 1
+#            if (j < len(srcTemplate['centreFrequency'])):
+#                sfs = lowHigh(srcTemplate['centreFrequency'][j], srcTemplate['channelWidth'])
+#            else:
+#                j -= 1
+#                break
+#        # Break point is fine this time.
+#        i = -2
+#        while (destTemplate['count'][i] == 0 and (abs(i) < (len(destTemplate['centreFrequency'])))):
+#            i -= 1
+#        destTemplate['value'][-1] = linearInterpolate({ 'value': srcTemplate['value'][j],
+#                                                        'frequency': srcTemplate['centreFrequency'][j] },
+#                                                      { 'value': destTemplate['value'][i],
+#                                                        'frequency': destTemplate['centreFrequency'][i] },
+#                                                      { 'frequency': destTemplate['centreFrequency'][-1] } )
+#        destTemplate['count'][-1] = 1
+#
+#    templateInterpolate(destTemplate)
 
 def templateEfficiency():
     # The template returned by this routine contains all the efficiencies for
@@ -575,78 +700,152 @@ def calculateSensitivity(rmsTemplate, nAnts, args):
              'bandwidth': { 'unflagged': totalBandwidth }, 'sefd': { 'antenna': sefdOne,
                                                                      'array': sefdAll } }
 
+import math
+import numpy as np
+
 def calculateRms(tsys, efficiency, opacity, temperature, minHa, maxHa, perHa, nAntenna,
                  totalTime, weighting, sind, cosd):
-    # Given the tsys and efficiency templates, the number of antennas involved in the
-    # imaging, the total integration time and the image weighting scheme, this routine
-    # will return another template with each channel being the RMS noise expected in
-    # that channel. This comes from eqn 6.62 of TMS, where eta_Q is 1 (for CABB's
-    # digitisation) but A is multiplied by our efficiency factor. That equation is
-    # for only a single polarisation though, so for an unpolarised source, the noise
-    # level is sqrt(2) lower, which is where the sqrt(2) factor in the numerator comes from
-    # instead of the 2.
-
-    # The variables for our output template.
-    c = []
-    v = []
-    n = []
-    f = []
-
-    # Figure out how much time is spent in each integration period.
+    # Calculate integration periods
     haRange = maxHa - minHa
     nIntegrations = math.ceil(haRange * perHa)
     intTime = totalTime / nIntegrations
 
-    Texcess = []
-    systemTemperature = []
-    for j in range(0, int(nIntegrations + 1)):
-        # The hour angle at this integration.
-        jHa = minHa + float(j) / perHa
-        
-        # The elevation at this hour angle.
-        cosha = math.cos(math.radians(jHa * 15.0))
-        sinel = sinl * sind + cosl * cosd * cosha
-        
-        # Calculate the excess temperature due to the atmosphere
-        # and CMB.
-        elFactor = np.exp(-1.0 * opacity['value'] / sinel)
-        cbFactor = 2.7 * elFactor
-        ivFactor = 1.0 - elFactor
-        atFactor = temperature['value'] * ivFactor
-        Texcess.append(atFactor + cbFactor)
+    # 1. VECTORIZE HOUR ANGLE INTEGRATIONS
+    # Create an array of hour angles and calculate sinel for all integrations at once
+    j_arr = np.arange(0, int(nIntegrations + 1))
+    jHa = minHa + j_arr / perHa
+    cosha = np.cos(np.radians(jHa * 15.0))
+    # Note: sinl and cosl must be available in scope as they were in the original function
+    sinel = sinl * sind + cosl * cosd * cosha 
 
-    for i in range(0, len(tsys['centreFrequency'])):
-        # Check that the frequencies are the same in both templates.
-        if (tsys['centreFrequency'][i] == efficiency['centreFrequency'][i]):
-            # All's good.
-            c.append(tsys['centreFrequency'][i])
+    # 2. 2D BROADCASTING FOR EXCESS TEMPERATURE
+    # opacity['value'] and temperature['value'] are 1D arrays of shape (Channels,)
+    # sinel is a 1D array of shape (Integrations,)
+    # We use np.newaxis to make them 2D so NumPy computes the entire grid instantly.
+    op_val = opacity['value'][:, np.newaxis] 
+    temp_val = temperature['value'][:, np.newaxis]
 
-            # Get the average excess temperature now.
-            exTemp = [ row[i] for row in Texcess ]
-            excessTemp = np.sum(exTemp) / float(len(exTemp))
+    elFactor = np.exp(-1.0 * op_val / sinel)
+    cbFactor = 2.7 * elFactor
+    ivFactor = 1.0 - elFactor
+    atFactor = temp_val * ivFactor
 
-            Tmeas = tsys['value'][i] + excessTemp
-            TmeasEff = Tmeas / efficiency['value'][i]
-            
-            # The units of this is actually mJy since we keep the frequency
-            # in MHz rather than converting to Hz (convenient isn't it!).
-            v.append((math.sqrt(2.0) * boltzmann * Tmeas * weighting['avg']) /
-                     (1e-26 * surfaceArea(antennaDiameter) *
-                      efficiency['value'][i] *
-                      math.sqrt(float(nAntenna) * float(nAntenna - 1) *
-                                tsys['channelWidth'] * (totalTime * 60.0))))
-            n.append(1)
-            if (tsys['flags'][i] or efficiency['flags'][i]):
-                f.append(True)
-            else:
-                f.append(False)
-                systemTemperature.append(TmeasEff)
+    # Sum across the integrations (axis=1) and calculate the mean for each channel
+    Texcess = atFactor + cbFactor
+    excessTemp = np.mean(Texcess, axis=1) 
 
-    return { 'centreFrequency': np.array(c), 'value': np.array(v),
-             'count': np.array(n), 'flags': f,
-             'channelWidth': tsys['channelWidth'], 'channelNumber': tsys['channelNumber'],
-             'systemp': np.mean(systemTemperature),
-             'systemTemperature': float("%.1f" % np.mean(systemTemperature))}
+    # 3. VECTORIZE CHANNEL CALCULATIONS
+    # Enforce arrays for standard calculations
+    c = np.array(tsys['centreFrequency'])
+    eff_val = np.array(efficiency['value'])
+    
+    # Calculate measured temperatures for all channels simultaneously
+    Tmeas = np.array(tsys['value']) + excessTemp
+    TmeasEff = Tmeas / eff_val
+
+    # Pre-calculate the denominator constants once (TMS Eq 6.62)
+    # Using LaTeX equivalent logic: v = (\sqrt{2} * k_B * T_{meas} * W) / (A_{eff} * \sqrt{N(N-1) \Delta\nu \tau})
+    area_factor = 1e-26 * surfaceArea(antennaDiameter)
+    time_freq_factor = np.sqrt(float(nAntenna) * float(nAntenna - 1) * 
+                               tsys['channelWidth'] * (totalTime * 60.0))
+    
+    const_multiplier = (np.sqrt(2.0) * boltzmann * weighting['avg']) / (area_factor * time_freq_factor)
+
+    # Calculate final RMS velocity/noise array
+    v = const_multiplier * (Tmeas / eff_val)
+    
+    # 4. BOOLEAN MASKS FOR FLAGS
+    # Combine flags using bitwise OR (assuming boolean arrays)
+    f = np.logical_or(tsys['flags'], efficiency['flags'])
+    n = np.ones_like(c)
+
+    # Calculate system temperature mean only for unflagged channels
+    valid_sys_temps = TmeasEff[~f]
+    mean_sys_temp = np.mean(valid_sys_temps) if len(valid_sys_temps) > 0 else 0.0
+
+    return { 
+        'centreFrequency': c, 
+        'value': v,
+        'count': n, 
+        'flags': f.tolist(), 
+        'channelWidth': tsys['channelWidth'], 
+        'channelNumber': tsys['channelNumber'],
+        'systemp': mean_sys_temp,
+        'systemTemperature': float("%.1f" % mean_sys_temp)
+    }
+
+#def calculateRms(tsys, efficiency, opacity, temperature, minHa, maxHa, perHa, nAntenna,
+#                 totalTime, weighting, sind, cosd):
+#    # Given the tsys and efficiency templates, the number of antennas involved in the
+#    # imaging, the total integration time and the image weighting scheme, this routine
+#    # will return another template with each channel being the RMS noise expected in
+#    # that channel. This comes from eqn 6.62 of TMS, where eta_Q is 1 (for CABB's
+#    # digitisation) but A is multiplied by our efficiency factor. That equation is
+#    # for only a single polarisation though, so for an unpolarised source, the noise
+#    # level is sqrt(2) lower, which is where the sqrt(2) factor in the numerator comes from
+#    # instead of the 2.
+#
+#    # The variables for our output template.
+#    c = []
+#    v = []
+#    n = []
+#    f = []
+#
+#    # Figure out how much time is spent in each integration period.
+#    haRange = maxHa - minHa
+#    nIntegrations = math.ceil(haRange * perHa)
+#    intTime = totalTime / nIntegrations
+#
+#    Texcess = []
+#    systemTemperature = []
+#    for j in range(0, int(nIntegrations + 1)):
+#        # The hour angle at this integration.
+#        jHa = minHa + float(j) / perHa
+#        
+#        # The elevation at this hour angle.
+#        cosha = math.cos(math.radians(jHa * 15.0))
+#        sinel = sinl * sind + cosl * cosd * cosha
+#        
+#        # Calculate the excess temperature due to the atmosphere
+#        # and CMB.
+#        elFactor = np.exp(-1.0 * opacity['value'] / sinel)
+#        cbFactor = 2.7 * elFactor
+#        ivFactor = 1.0 - elFactor
+#        atFactor = temperature['value'] * ivFactor
+#        Texcess.append(atFactor + cbFactor)
+#
+#    for i in range(0, len(tsys['centreFrequency'])):
+#        # Check that the frequencies are the same in both templates.
+#        if (tsys['centreFrequency'][i] == efficiency['centreFrequency'][i]):
+#            # All's good.
+#            c.append(tsys['centreFrequency'][i])
+#
+#            # Get the average excess temperature now.
+#            exTemp = [ row[i] for row in Texcess ]
+#            excessTemp = np.sum(exTemp) / float(len(exTemp))
+#
+#            Tmeas = tsys['value'][i] + excessTemp
+#            TmeasEff = Tmeas / efficiency['value'][i]
+#            
+#            # The units of this is actually mJy since we keep the frequency
+#            # in MHz rather than converting to Hz (convenient isn't it!).
+#            v.append((math.sqrt(2.0) * boltzmann * Tmeas * weighting['avg']) /
+#                     (1e-26 * surfaceArea(antennaDiameter) *
+#                      efficiency['value'][i] *
+#                      math.sqrt(float(nAntenna) * float(nAntenna - 1) *
+#                                tsys['channelWidth'] * (totalTime * 60.0))))
+#            n.append(1)
+#            if (tsys['flags'][i] or efficiency['flags'][i]):
+#                f.append(True)
+#            else:
+#                f.append(False)
+#                systemTemperature.append(TmeasEff)
+#
+#    return { 'centreFrequency': np.array(c), 'value': np.array(v),
+#             'count': np.array(n), 'flags': f,
+#             'channelWidth': tsys['channelWidth'], 'channelNumber': tsys['channelNumber'],
+#             'systemp': np.mean(systemTemperature),
+#             'systemTemperature': float("%.1f" % np.mean(systemTemperature))}
 
 def surfaceArea(d):
     # Given the diameter of a dish (m), return its surface area (m^2).

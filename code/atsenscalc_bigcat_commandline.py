@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 ######################################################################
 # The ATCA Sensitivity Calculator for BIGCAT
 # Command line master handler.
@@ -70,6 +71,7 @@ if __name__ == "__main__":
                         help="make human readable output (default for command line version)")
     parser.add_argument("-P", "--per-ha", type=float, default=5.0,
                         help="the number of calculations of atmosphere made per hour")
+    parser.add_argument("--plot-location", default=".", help="Plot output directory")
     parser.add_argument("-q", "--quiet", action="store_true",
                         help="do not output progress messages")
     parser.add_argument("-r", "--restfreq", type=float,

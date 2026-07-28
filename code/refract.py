@@ -257,62 +257,93 @@ def refract(t, pdry, pvap, z, n, nu, T0, el):
     return { 'Tb': Tb, 'tau': tau, 'Ldry': Ldry, 'Lvap': Lvap }
 
 def calcOpacity(freq, el, t0, p0, h0):
-    # From Miriad; Compute sky brightness and opacity of a model atmosphere.
-    # Returns the transmissivity of the atmosphere given frequency, elevation
-    # angle and meteorological data. This uses a simple model of the atmosphere
-    # and Liebe's model (1985) of the complex refractive index of air.
-    # Input:
-    #  freq = frequency (Hz)
-    #  el = elevation angle (radians)
-    #  t0,p0,h0 = Met data; observatory temperature, pressure and humidity
-    #             (K, Pa, fraction)
-    # Output:
-    #  { 'fac' = transmissivity (fraction between 0 and 1)
-    #    'Tb' = sky brightness temperature (K) }
+    M, R, Mv, rho0, g = 28.96e-3, 8.314, 18e-3, 1e3, 9.81
+    d, z0, zmax, N = 0.0065, 1540.0, 10000.0, 50
 
-    # Atmospheric parameters.
-    M = 28.96e-3
-    R = 8.314
-    Mv = 18e-3
-    rho0 = 1e3
-    g = 9.81
+    zd = np.linspace(0, zmax, N + 1)
+    T = t0 / (1 + d / t0 * zd)
+    P = p0 * np.exp(-1.0 * M * g / (R * t0) * (zd + 0.5 * d * zd * zd / t0))
+    
+    Pvap_sat_T = np.array([pvapsat(t) for t in T])
+    Pvap_sat_T0 = pvapsat(T[0])
+    Pvap = np.minimum(h0 * np.exp(-1.0 * zd / z0) * Pvap_sat_T0, Pvap_sat_T)
+    Pdry = P - Pvap
 
-    # d = temperature lapse rate (K/m)
-    d = 0.0065
-    # z0 = water vapour scale height (m)
-    z0 = 1540.0
-    # zmax = max altitude of model atmosphere (m)
-    zmax = 10000.0
-
-    # Generate a model of the atmosphere - T is temperature, Pdry is
-    # partial pressure of "dry" constituents, Pvap is the partial
-    # pressure of the water vapour.
-    N = 50 # Number of iterations through the atmosphere in height
-    z = []
-    T = []
-    Pvap = []
-    Pdry = []
-    fac = []
-    Tb = []
-    tau = []
-    ofreq = []
-    pwv = []
-    for i in range(0, (N + 1)):
-        zd = float(i) * zmax / float(N)
-        z.append(zd)
-        T.append(t0 / (1 + d / t0 * zd))
-        P = p0 * math.exp(-1.0 * M * g / (R * t0) * (zd + 0.5 * d * zd * zd / t0))
-        Pvap.append(min(h0 * math.exp(-1.0 * zd / z0) * pvapsat(T[0]),
-                        pvapsat(T[i])))
-        Pdry.append(P - Pvap[i])
-
-    # Determine the transmissivity and sky brightness.
-    for i in range(0, len(freq)):
-        resref = refract(T, Pdry, Pvap, z, N, freq[i], 2.7, el)
-        fac.append(math.exp(-1.0 * resref['tau']))
+    T_list = T.tolist()
+    Pdry_list = Pdry.tolist()
+    Pvap_list = Pvap.tolist()
+    z_list = zd.tolist()
+    
+    fac, Tb, tau, pwv = [], [], [], []
+    pwv_const = 1e6 / (103.0 * 461.0 * (16.48 + 3.776e5 / (70.03 + 0.726 * t0)))
+    
+    for f in freq:
+        resref = refract(T_list, Pdry_list, Pvap_list, z_list, N, f, 2.7, el)
+        tau_val = resref['tau']
+        fac.append(math.exp(-1.0 * tau_val))
         Tb.append(resref['Tb'])
-        tau.append(resref['tau'])
-        ofreq.append(freq[i])
-        pwv.append((resref['Lvap'] * 1e6) / (103.0 * 461.0 * (16.48 + 3.776e5 / (70.03 + 0.726 * t0))))
+        tau.append(tau_val)
+        pwv.append(resref['Lvap'] * pwv_const)
 
-    return { 'fac': fac, 'Tb': Tb, 'tau': tau, 'freq': ofreq, 'pwv': pwv }
+    return { 'fac': fac, 'Tb': Tb, 'tau': tau, 'freq': list(freq), 'pwv': pwv }
+
+#def calcOpacity(freq, el, t0, p0, h0):
+#    # From Miriad; Compute sky brightness and opacity of a model atmosphere.
+#    # Returns the transmissivity of the atmosphere given frequency, elevation
+#    # angle and meteorological data. This uses a simple model of the atmosphere
+#    # and Liebe's model (1985) of the complex refractive index of air.
+#    # Input:
+#    #  freq = frequency (Hz)
+#    #  el = elevation angle (radians)
+#    #  t0,p0,h0 = Met data; observatory temperature, pressure and humidity
+#    #             (K, Pa, fraction)
+#    # Output:
+#    #  { 'fac' = transmissivity (fraction between 0 and 1)
+#    #    'Tb' = sky brightness temperature (K) }
+#
+#    # Atmospheric parameters.
+#    M = 28.96e-3
+#    R = 8.314
+#    Mv = 18e-3
+#    rho0 = 1e3
+#    g = 9.81
+#
+#    # d = temperature lapse rate (K/m)
+#    d = 0.0065
+#    # z0 = water vapour scale height (m)
+#    z0 = 1540.0
+#    # zmax = max altitude of model atmosphere (m)
+#    zmax = 10000.0
+#
+#    # Generate a model of the atmosphere - T is temperature, Pdry is
+#    # partial pressure of "dry" constituents, Pvap is the partial
+#    # pressure of the water vapour.
+#    N = 50 # Number of iterations through the atmosphere in height
+#    z = []
+#    T = []
+#    Pvap = []
+#    Pdry = []
+#    fac = []
+#    Tb = []
+#    tau = []
+#    ofreq = []
+#    pwv = []
+#    for i in range(0, (N + 1)):
+#        zd = float(i) * zmax / float(N)
+#        z.append(zd)
+#        T.append(t0 / (1 + d / t0 * zd))
+#        P = p0 * math.exp(-1.0 * M * g / (R * t0) * (zd + 0.5 * d * zd * zd / t0))
+#        Pvap.append(min(h0 * math.exp(-1.0 * zd / z0) * pvapsat(T[0]),
+#                        pvapsat(T[i])))
+#        Pdry.append(P - Pvap[i])
+#
+#    # Determine the transmissivity and sky brightness.
+#    for i in range(0, len(freq)):
+#        resref = refract(T, Pdry, Pvap, z, N, freq[i], 2.7, el)
+#        fac.append(math.exp(-1.0 * resref['tau']))
+#        Tb.append(resref['Tb'])
+#        tau.append(resref['tau'])
+#        ofreq.append(freq[i])
+#        pwv.append((resref['Lvap'] * 1e6) / (103.0 * 461.0 * (16.48 + 3.776e5 / (70.03 + 0.726 * t0))))
+#
+#    return { 'fac': fac, 'Tb': Tb, 'tau': tau, 'freq': ofreq, 'pwv': pwv }
