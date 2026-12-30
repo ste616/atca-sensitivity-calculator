@@ -742,7 +742,19 @@ def main(args):
         'zoom': {},
         'specificZoom': {}
     }
+    workArea['rms_raw'] = {
+        'continuum': {},
+        'spectral': {},
+        'zoom': {},
+        'specificZoom': {}
+    }
     workArea['btrms'] = {
+        'continuum': {},
+        'spectral': {},
+        'zoom': {},
+        'specificZoom': {}
+    }
+    workArea['btrms_raw'] = {
         'continuum': {},
         'spectral': {},
         'zoom': {},
@@ -752,7 +764,16 @@ def main(args):
 
     # Sensitivities are computed for each of the different weather conditions we expect.
     sensitivityReached = False
+    max_iterations = 50
+    iterations = 0
     while (sensitivityReached == False):
+        iterations += 1
+        if (iterations > max_iterations):
+            if (args.human_readable):
+                print ("FATAL: Integration time calculation did not converge.")
+            else:
+                print ('{ "error": "Integration time calculation did not converge." }')
+            sys.exit(-1)
         for condition in weatherConditions[args.season]:
             # The RMS noise in the smoothed continuum band, for each channel.
             workArea['continuum-smooth-rms'][condition] = sens.calculateRms(workArea['continuum-smooth'],
@@ -800,6 +821,7 @@ def main(args):
                     # The RMS noise goes down with the square-root of the smoothed bandwidth over the
                     # normal bandwidth.
                     sensRes['rms'][t] /= math.sqrt(float(args.zoom_smoothing))
+                    workArea['rms_raw'][t][condition] = sensRes['rms'][t]
                     workArea['rms'][t][condition] = float("%.3f" % sensRes['rms'][t])
                     # Calculate the brightness temperature sensitivity using the synthesised beam at
                     # the centre of the continuum band.
@@ -808,12 +830,14 @@ def main(args):
                 else:
                     # We calculate the continuum and continuum-spectral sensitivities in the
                     # same way.
+                    workArea['rms_raw'][t][condition] = sensResSmooth['rms'][t]
                     workArea['rms'][t][condition] = float("%.3f" % sensResSmooth['rms'][t])
                     # Calculate the brightness temperature sensitivity using the synthesised beam at
                     # the centre of the continuum band.
                     bts = sens.brightnessTemperatureSensitivity(sensResSmooth['rms'][t], synthBeamContinuum,
                                                            args.frequency)
                 # We put the brightness sensitivity in mK for readability.
+                workArea['btrms_raw'][t][condition] = bts * 1000.0
                 workArea['btrms'][t][condition] = float("%.2f" % (bts * 1000.0))
                 # We keep the SEFDs in Jy.
                 workArea['SEFD'][condition] = {
@@ -822,12 +846,14 @@ def main(args):
 
             if (specificZoomCalc):
                 # The spectral RMS of the specific zoom band.
+                workArea['rms_raw']['specificZoom'][condition] = szSensRes['rms']['spectral']
                 workArea['rms']['specificZoom'][condition] = float("%.3f" % szSensRes['rms']['spectral'])
                 # Calculate the brightness temperature sensitivity using the synthesised beam at the
                 # nominated specific zoom band frequency.
                 bts = sens.brightnessTemperatureSensitivity(szSensRes['rms']['spectral'], synthBeamZoom,
                                                        args.zoomfreq)
                 # The brightness sensitivity is again in mK.
+                workArea['btrms_raw']['specificZoom'][condition] = bts * 1000.0
                 workArea['btrms']['specificZoom'][condition] = float("%.2f" % (bts * 1000.0))
 
         # Check if we need to adjust the integration time.
@@ -857,7 +883,13 @@ def main(args):
             elif (args.target_brightness_temperature):
                 modeTarget = 'btrms'
 
-            compareSensitivity = workArea[modeTarget][bandTarget][conditionTarget]
+            compareSensitivity = workArea[modeTarget + '_raw'][bandTarget][conditionTarget]
+            if (not math.isfinite(compareSensitivity) or compareSensitivity <= 0.0):
+                if (args.human_readable):
+                    print ("FATAL: Unable to compute a valid sensitivity for target integration time.")
+                else:
+                    print ('{ "error": "Unable to compute a valid sensitivity for target integration time." }')
+                sys.exit(-1)
             # Calculate the ratio of the obtained sensitivity to that desired.
             sensRatio = compareSensitivity / args.target
             # We stop if we're within 1% of the target sensitivity.
@@ -865,7 +897,14 @@ def main(args):
                 sensitivityReached = True
             else:
                 # Change the integration time appropriately.
-                args.integration *= sensRatio * sensRatio
+                newIntegration = args.integration * sensRatio * sensRatio
+                if (not math.isfinite(newIntegration) or newIntegration <= 0.0):
+                    if (args.human_readable):
+                        print ("FATAL: Target sensitivity produces an invalid integration time.")
+                    else:
+                        print ('{ "error": "Target sensitivity produces an invalid integration time." }')
+                    sys.exit(-1)
+                args.integration = newIntegration
             
 
     # We now stick all this information into the output.
