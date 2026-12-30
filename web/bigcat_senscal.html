@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1">
+    <link rel="stylesheet" type="text/css"
+          href="https://yui.yahooapis.com/3.4.1/build/cssreset/cssreset-min.css">
+    <link href="https://fonts.googleapis.com/css?family=Oxygen" rel="stylesheet" type="text/css">
+    <link rel="stylesheet" type="text/css" href="/stylesheets/ca_style.css">
+    <link rel="stylesheet" type="text/css" href="css/topcoat-desktop-light.css">
+    <link rel="stylesheet" type="text/css" href="/jslib/dojo/1.10.4/dijit/themes/claro/claro.css">
+    <link rel="stylesheet" type="text/css" href="interactive_senscalc.css">
+    <script src="/jslib/dojo/configure_dev.js"></script>
+    <script src="/jslib/dojo/1.10.4/dojo/dojo.js"></script>
+    <script type="text/x-mathjax-config">
+      MathJax.Hub.Config({
+      tex2jax: { inlineMath: [['$','$'],['\\(','\\)']] }
+      });
+    </script>
+    <script type="text/javascript" src="/jslib/mathjax/2.3/MathJax.js?config=TeX-AMS-MML_HTMLorMML"></script>
+    <script type="text/javascript">
+      function popup(myLink, windowName) {
+        if (! window.focus) return true;
+        var href;
+        if (typeof(myLink) == 'string') {
+          href = myLink;
+        } else {
+          href = myLink.href;
+        }
+        window.open(href, windowname, 'width=400, height=200, scrollbars=yes');
+        return false;
+      }
+    </script>
+    <style>
+      .fullwidthStep { width: 100%; border: 2px solid black; margin-bottom: 1em; }
+      .fullwidthStep hr { border-top: 1px dotted black; }
+      .stepTitle { width: 100%; padding: 0.3em; background: black; color: white;
+		   font-weight: bold; font-size: 1.1em; box-sizing: border-box; }
+      .stepHelp { width: 95%; box-sizing: border-box; padding: 1em; }
+      .stepInput { width: 95%; padding: 1em; box-sizing: border-box;  }
+      .stepInput label { font-weight: bold; }
+      .buttonTable { display: inline; margin-left: 1em; }
+      .buttonTable button { text-align: center; width: 80px; padding: 5px; }
+      .buttonTable input { text-align: center; width: 62px; padding: 5px; }
+      .stepProceed { width: 100%; padding: 0.1em; text-align: center; }
+      .stepProceed button { width: 99%; box-sizing: border-box; padding: 0.4em;
+			    background: lightgreen; color: black; text-align: center;
+			    font-weight: bold; font-size: 1.1em; }
+      .stepProceed button:disabled { background: lightgrey; }
+      button.active { background-color: yellow; }
+      .band1 { color: black; }
+      .band2 { color: red; }
+      .band3 { color: blue; }
+      .band4 { color: orange; }
+      .stepResults { text-align: center; }
+      #stepResultsCanvasContainer { width: 95%; margin: auto; }
+      .hidden { display: none; }
+      .modeTable { width: 90%; margin-left: auto; margin-top: 1em; border: 1px dotted black;
+		   border-collapse: collapse; }
+      .modeTable thead { background: black; color: white; text-align: center; }
+      .modeTable tbody { text-align: center }
+      .modeTable tbody td { border: 1px dotted black; padding: 0.2em; }
+      .details_table { width: 100%; margin-left: auto; border-collapse: collapse; }
+      .details_table td,th { padding-top: 0.3em; vertical-align: middle; }
+      .details_table th { text-align: right; padding-right: 0.3em; }
+      input[type="radio"] {
+	  display: none;
+	  margin: 10px;
+      }
+      
+      input[type="radio"] + label {
+	  display:inline-block;
+	  margin: 0px -2px 2px -2px;
+	  padding: 4px 9px;
+	  margin-bottom: 0;
+	  font-size: 12px;
+	  line-height: 14px;
+	  color: #333;
+	  text-align: center;
+	  text-shadow: 0 1px 1px rgba(255,255,255,0.75);
+	  vertical-align: middle;
+	  cursor: pointer;
+	  background-color: #e5e9e8;
+	  background-image: -moz-linear-gradient(top,#eee,#ccc);
+	  background-image: -webkit-gradient(linear,0 0,0 100%,from(#eee),to(#ccc));
+	  background-image: -webkit-linear-gradient(top,#eee,#ccc);
+	  background-image: -o-linear-gradient(top,#eee,#ccc);
+	  background-image: linear-gradient(to bottom,#eee,#ccc);
+	  background-repeat: repeat-x;
+	  border: 1px solid #ccc;
+	  border-color: #e6e6e6 #e6e6e6 #bfbfbf;
+	  border-color: rgba(0,0,0,0.1) rgba(0,0,0,0.1) rgba(0,0,0,0.25);
+	  border-bottom-color: #b3b3b3;
+	  filter: progid:DXImageTransform.Microsoft.gradient(startColorstr='#ffffffff',endColorstr='#ffe6e6e6',GradientType=0);
+	  filter: progid:DXImageTransform.Microsoft.gradient(enabled=false);
+	  -webkit-box-shadow: inset 0 1px 0 rgba(255,255,255,0.2),0 1px 2px rgba(0,0,0,0.05);
+	  -moz-box-shadow: inset 0 1px 0 rgba(255,255,255,0.2),0 1px 2px rgba(0,0,0,0.05);
+	  box-shadow: inset 0 1px 0 rgba(255,255,255,0.2),0 1px 2px rgba(0,0,0,0.05);
+      }
+      
+      input[type=radio]:checked + label {
+	  background-image: none;
+	  outline: 0;
+	  -webkit-box-shadow: inset 0 2px 4px rgba(0,0,0,0.15),0 1px 2px rgba(0,0,0,0.05);
+	  -moz-box-shadow: inset 0 2px 4px rgba(0,0,0,0.15),0 1px 2px rgba(0,0,0,0.05);
+	  box-shadow: inset 0 2px 4px rgba(0,0,0,0.15),0 1px 2px rgba(0,0,0,0.05);
+	  background-color:#e0f0fa;
+	  color: #0083e8;
+      }
+      .zooms_table { width: 95%; }
+      .zooms_table td, th { vertical-align: middle; }
+      .zooms_table th { text-align: right; }
+      .fullwidthbutton { width: 100%; margin-top: 0.2em; }
+      .arrowbutton { font-size: 1.3em; }
+      #calculation_errors { font-size: 1.3em; font-weight: bold; color: red; }
+      .bandResults { width: 100%; margin: auto; margin-top: 1em; }
+      .bandResults tbody th { background-color: black; color: white; text-align: right; }
+      .bandResults tbody td { text-align: center; border: 1px dashed; }
+      .bandResults thead th { border: 1px dashed; }
+      .summaryResults { border: 1px solid black; margin: 1em auto; }
+      .summaryResults th { text-align: right; padding: 0.2em 0.5em; }
+      .summaryResults td { vertical-align: middle; padding: 0.2em 0.5em; }
+      .bandResults .tableDividerParams { border: 1px solid black; margin: 1em auto; }
+      .bandResults .tableDividerParams th { text-align: right; padding: 0.2em 0.5em;
+					    background: white; color: black; }
+      .bandResults .tableDividerParams td { vertical-align: middle; padding: 0.2em 0.5em;
+					    border: none; }
+      .tableDividerLabel { font-size: 1.2em; font-weight: bold; padding: 0.2em;
+			   display: block; }
+      .sensPlotImg { width: 160px; object-fit: scale-down; }
+
+    </style>
+    <title>ATCA Sensitivity Calculator - Interactive Version</title>
+    <?php include( $_SERVER['DOCUMENT_ROOT'] . "/includes/standard_head.inc" ) ?>
+  </head>
+  <body class="claro">
+    <?php include( $_SERVER['DOCUMENT_ROOT'] . "/includes/title_bar_atnf.inc" ) ?>  
+    <h1>BIGCAT Sensitivity Calculator</h1>
+    <div class="fullwidthStep" id="step1" >
+      <div class="stepTitle">Step 1: Choose BIGCAT frequency setup</div>
+      <div class="stepHelp">Please input the centre frequency of the entire BIGCAT band,
+	and the frequency offset configuration. You may want to use the
+	<a href="https://www.narrabri.atnf.csiro.au/observing/bigcat/bigcat_rf_calculator.html">
+	  BIGCAT RF Calculator</a> to assist you in determining these settings.
+	The centre frequency should come from the "Digitised Band Center Frequency (MHz)"
+	box on the calculator page, and the offset configuration should be one of the
+	named configurations, or custom which allows you to specify the actual offset
+	frequencies (the top number for each band under the "Digitised Band Offset (MHz)"
+	label).
+      </div>
+      <hr />
+      <div class="stepInput">
+	<label for="digitisedBandCentreFreq">Digitised Band Centre Frequency (MHz):</label>
+	<input type="text" id="digitisedBandCentreFreq" size="6" value="8128">
+	<table class="buttonTable">
+	  <tr id="offsets_4cm">
+	    <td><button type="button" name="offset_low">LOW</button></td>
+	    <td><button type="button" name="offset_midlow" class="active">MIDLOW</button></td>
+	    <td><button type="button" name="offset_midhigh">MIDHIGH</button></td>
+	    <td><button type="button" name="offset_high">HIGH</button></td>
+	    <td><button type="button" name="offset_spread">SPREAD</button></td>
+	    <td><button type="button" name="offset_custom">CUSTOM</button></td>
+	  </tr>
+	  <tr id="offsets_16cm" class="hidden">
+	    <td><button type="button" name="offset_high16">HIGH16</button></td>
+	    <td><button type="button" name="offset_low16">LOW16</button></td>
+	  </tr>
+	  <tr id="offsets_header">
+	    <th colspan="4">Band Offsets (MHz)</th>
+	  </tr>
+	  <tr id="offsets_custom_labels">
+	    <th class="band1">Band 1</th><th class="band2">Band 2</th>
+	    <th class="band3">Band 3</th><th class="band4">Band 4</th>
+	  </tr>
+	  <tr id="offsets_custom">
+	    <td><input type="text" class="band1" id="offset_custom_band1" size="4" value="160"></td>
+	    <td><input type="text" class="band2" id="offset_custom_band2" size="4" value="160"></td>
+	    <td><input type="text" class="band3" id="offset_custom_band3" size="4" value="480"></td>
+	    <td><input type="text" class="band4" id="offset_custom_band4" size="4" value="480"></td>
+	  </tr>
+	</table>
+      </div>
+      <div class="stepResults">
+	<div id="stepResultsCanvasContainer">
+	  <canvas id="rfresultsCanvas" height="100"></canvas>
+	</div>
+      </div>
+    </div>
+    <div class="fullwidthStep" id="step2">
+      <div class="stepTitle">Step 2: Choose BIGCAT correlator mode</div>
+      <div class="stepHelp">Please select or specify the correlator mode that you
+	would like to use for your observations. The correlator mode includes the
+	number of channels per subband (essentially the continuum resolution), the
+	number of zooms available per subband, and their bandwidths and number of
+	channels. You may choose one of the existing correlator modes, or specify your
+	own.
+      </div>
+      <hr />
+      <div class="stepInput">
+	<label for="correlatorModeSelect">Mode Name:</label>
+	<select name="correlatorModeSelect" id="correlatorModeSelect">
+	  <option value="">--Choose an option--</option>
+	</select>
+	<table class="modeTable">
+	  <thead>
+	    <tr><th>Product</th><th># available</th><th># channels</th>
+	      <th>Bandwidth (MHz)</th><th>Spectral Res (kHz)</th></tr>
+	  </thead>
+	  <tbody>
+	    <tr id="mode_continuum" class="hidden">
+	      <td>Continuum</td><td>4</td>
+	      <td><input type="text" class="mode_input" id="mode_continuum_numchan" size="10"
+			 value=""></td>
+	      <td>1920</td><td id="mode_continuum_specres"></td>
+	    </tr>
+	    <tr id="mode_zoom1" class="hidden">
+	      <td>Zoom 1</td>
+	      <td><input type="text" class="mode_input" id="mode_zoom1_numavailable" size="3"
+			 value=""> per subband</td>
+	      <td><input type="text" class="mode_input" id="mode_zoom1_numchan" size="10"
+			 value=""></td>
+	      <td><input type="text" class="mode_input" id="mode_zoom1_bandwidth" size="4"
+			 value=""></td><td id="mode_zoom1_specres"></td>
+	    </tr>
+	    <tr id="mode_zoom2" class="hidden">
+	      <td>Zoom 2</td>
+	      <td><input type="text" class="mode_input" id="mode_zoom2_numavailable" size="3"
+			 value=""> per subband</td>
+	      <td><input type="text" class="mode_input" id="mode_zoom2_numchan" size="10"
+			 value=""></td>
+	      <td><input type="text" class="mode_input" id="mode_zoom2_bandwidth" size="4"
+			 value=""></td><td id="mode_zoom2_specres"></td>
+	    </tr>
+	    <tr id="mode_zoom3" class="hidden">
+	      <td>Zoom 3</td>
+	      <td><input type="text" class="mode_input" id="mode_zoom3_numavailable" size="3"
+			 value=""> per subband</td>
+	      <td><input type="text" class="mode_input" id="mode_zoom3_numchan" size="10"
+			 value=""></td>
+	      <td><input type="text" class="mode_input" id="mode_zoom3_bandwidth" size="4"
+			 value=""></td><td id="mode_zoom3_specres"></td>
+	    </tr>
+	    <tr id="mode_zoom4" class="hidden">
+	      <td>Zoom 4</td>
+	      <td><input type="text" class="mode_input" id="mode_zoom4_numavailable" size="3"
+			 value=""> per subband</td>
+	      <td><input type="text" class="mode_input" id="mode_zoom4_numchan" size="10"
+			 value=""></td>
+	      <td><input type="text" class="mode_input" id="mode_zoom4_bandwidth" size="4"
+			 value=""></td><td id="mode_zoom4_specres"></td>
+	    </tr>
+	  </tbody>
+	</table>
+      </div>
+    </div>
+    <div class="fullwidthStep" id="step3">
+      <div class="stepTitle">Step 3: Specify observation details</div>
+      <div class="stepHelp">
+	Please specify the basic parameters of your observation.
+      </div>
+      <hr />
+      <div class="stepInput">
+	<table class="details_table">
+	  <tr>
+	    <th>
+	      Declination:
+	    </th>
+	    <td><input type="text" class="topcoat-text-input" placeholder="declination"
+		       value="-30" name="data-declination" id="data-declination" size="5">
+	      <label for="data-declination"> degrees</label></td>
+	    <th>
+	      El Limit:
+	    </th>
+	    <td><input type="text" class="topcoat-text-input" placeholder="elevation"
+		       value="12" name="data-elevation-limit" id="data-elevation-limit" size="3">
+	      <label for="data-elevation-limit"> degrees</label></td>
+	  </tr>
+	  <tr>
+	    <th>Continuum Smoothing:</th>
+	    <td><input type="text" class="topcoat-text-input" placeholder="channels"
+		       value="1" name="data-continuum-smoothing" id="data-continuum-smoothing" size="3">
+	      <label for="data-elevation-limit"> channels</label>
+	    </td>
+	    <th>
+	      HA Limits:
+	    </th>
+	    <td><input type="text" class="topcoat-text-input" placeholder="min"
+		     value="-6" name="data-hourangle-limit-min" id="data-hourangle-limit-min" size="3">
+	    <label for="data-hourangle-limit-min">(min) to (max)</label>
+	    <input type="text" class="topcoat-text-input" placeholder="max"
+		   value="6" name="data-hourangle-limit-max" id="data-hourangle-limit-max" size="3">
+	    <label for="data-hourangle-limit-max"> hours</label></td>
+	  </tr>
+	  <tr>
+	    <th>Array:</th>
+	    <td>
+	      <input type="radio" id="data-array-6km" name="data-array" value="6km" checked>
+	      <label for="data-array-6km">6km</label>
+	      <input type="radio" id="data-array-1.5km" name="data-array" value="1.5km">
+	      <label for="data-array-1.5km">1.5km</label>
+	      <input type="radio" id="data-array-750m" name="data-array" value="750m">
+	      <label for="data-array-750m">750m</label>
+	      <input type="radio" id="data-array-367m" name="data-array" value="EW367">
+	      <label for="data-array-367m">EW367</label>
+	      <input type="radio" id="data-array-214m" name="data-array" value="H214">
+	      <label for="data-array-214m">H214</label>
+	      <input type="radio" id="data-array-168m" name="data-array" value="H168">
+	      <label for="data-array-168m">H168</label>
+	      <input type="radio" id="data-array-75m" name="data-array" value="H75">
+	      <label for="data-array-75m">H75</label>
+	    </td>
+	    <th>Include CA06?</th>
+	    <td><label class="topcoat-switch">
+		<input type="checkbox" class="topcoat-switch__input" id="data-include-ca06" checked>
+		<div class="topcoat-switch__toggle"></div></label></td>
+	  </tr>
+          <tr>
+	    <th>
+	      Season:
+	    </th>
+	    <td colspan="3">
+	      <input type="radio" id="data-season-annual" name="data-season"
+		     value="ANNUAL" checked>
+	      <label for="data-season-annual">Annual</label>
+	      <input type="radio" id="data-season-aprs" name="data-season"
+		     value="APRS">
+	      <label for="data-season-aprs">APRS</label>
+	      <input type="radio" id="data-season-octs" name="data-season"
+		     value="OCTS">
+	      <label for="data-season-octs">OCTS</label>
+	      <input type="radio" id="data-season-summer" name="data-season"
+		     value="SUMMER">
+	      <label for="data-season-summer">Summer</label>
+	      <input type="radio" id="data-season-autumn" name="data-season"
+		     value="AUTUMN">
+	      <label for="data-season-autumn">Autumn</label>
+	      <input type="radio" id="data-season-winter" name="data-season"
+		     value="WINTER">
+	      <label for="data-season-winter">Winter</label>
+	      <input type="radio" id="data-season-spring" name="data-season"
+		     value="SPRING">
+	      <label for="data-season-spring">Spring</label>
+	      <input type="radio" id="data-season-jan" name="data-season"
+		     value="JAN">
+	      <label for="data-season-jan">Jan</label>
+	      <input type="radio" id="data-season-feb" name="data-season"
+		     value="FEB">
+	      <label for="data-season-feb">Feb</label>
+	      <input type="radio" id="data-season-mar" name="data-season"
+		     value="MAR">
+	      <label for="data-season-mar">Mar</label>
+	      <input type="radio" id="data-season-apr" name="data-season"
+		     value="APR">
+	      <label for="data-season-apr">Apr</label>
+	      <input type="radio" id="data-season-may" name="data-season"
+		     value="MAY">
+	      <label for="data-season-may">May</label>
+	      <input type="radio" id="data-season-jun" name="data-season"
+		     value="JUN">
+	      <label for="data-season-jun">Jun</label>
+	      <input type="radio" id="data-season-jul" name="data-season"
+		     value="JUL">
+	      <label for="data-season-jul">Jul</label>
+	      <input type="radio" id="data-season-aug" name="data-season"
+		     value="AUG">
+	      <label for="data-season-aug">Aug</label>
+	      <input type="radio" id="data-season-sep" name="data-season"
+		     value="SEP">
+	      <label for="data-season-sep">Sep</label>
+	      <input type="radio" id="data-season-oct" name="data-season"
+		     value="OCT">
+	      <label for="data-season-oct">Oct</label>
+	      <input type="radio" id="data-season-nov" name="data-season"
+		     value="NOV">
+	      <label for="data-season-nov">Nov</label>
+	      <input type="radio" id="data-season-dec" name="data-season"
+		     value="DEC">
+	      <label for="data-season-dec">Dec</label>
+	    </td>
+	  </tr>
+	</table>
+      </div>
+    </div>
+    <div class="fullwidthStep" id="step4">
+      <div class="stepTitle">Step 4: Specify zooms (optional)</div>
+      <div class="stepHelp">
+	If zooms are available in your correlator mode, you can specify their
+	frequencies here. If no frequencies are specified here, the sensitivity of
+	a general zoom will calculated. For each zoom, you can specify a rest
+	frequency for the line, if desired.
+      </div>
+      <hr />
+      <div class="stepInput">
+	<table class="zooms_table">
+	  <tbody id="zoom_table_body">
+	  </tbody>
+	  <tfoot>
+	    <tr>
+	      <td colspan="10"><button type="button" class="fullwidthbutton"
+				       id="morezoomsbutton">Add another zoom</button></td>
+	    </tr>
+	  </tfoot>
+	</table>
+      </div>
+    </div>
+    <div class="fullwidthStep" id="step5">
+      <div class="stepTitle">Step 5: Specify calculation</div>
+      <div class="stepHelp">
+	Please specify the parameters required to run the calculator. You can either
+	ask for the sensitivity to be calculated for an observation of specified length,
+	or ask for the amount of time required to reach a specified sensitivity.
+      </div>
+      <hr />
+      <div class="stepInput">
+	<table class="details_table">
+	  <tr>
+	    <th>
+	      Image Weighting:
+	    </th>
+	    <td colspan="3">
+	      <input type="radio" id="data-image-weight-R2" name="data-image-weight"
+		     value="R2" checked>
+	      <label for="data-image-weight-R2">Natural</label>
+	      <input type="radio" id="data-image-weight-R1" name="data-image-weight"
+		     value="R1">
+	      <label for="data-image-weight-R1">Robust=1</label>
+	      <input type="radio" id="data-image-weight-R0" name="data-image-weight"
+		     value="R0">
+	      <label for="data-image-weight-R0">Robust=0</label>
+	      <input type="radio" id="data-image-weight-R-1" name="data-image-weight"
+		     value="R-1">
+	      <label for="data-image-weight-R-1">Robust=-1</label>
+	      <input type="radio" id="data-image-weight-R-2" name="data-image-weight"
+		     value="R-2">
+	      <label for="data-image-weight-R-2">Uniform</label>
+	    </td>
+	  </tr>
+	  <tr>
+	    <th>
+	      Remove RFI:
+	    </th>
+	    <td><label class="topcoat-switch">
+		<input type="checkbox" class="topcoat-switch__input" id="data-remove-rfi" checked>
+		<div class="topcoat-switch__toggle"></div></label></td>
+	  </tr>
+	  <tr>
+	    <th>
+	      Calculate:
+	    </th>
+	    <td>
+	      <input type="radio" id="data-calculate-sensitivity" name="data-calculate"
+		     value="Sensitivity" checked>
+	      <label for="data-calculate-sensitivity">Sensitivity</label>
+	      <input type="radio" id="data-calculate-integration" name="data-calculate"
+		     value="Integration">
+	      <label for="data-calculate-integration">Integration</label>
+	    </td>
+	  </tr>
+	  <tr id="calculate-sensitivity-row">
+	    <th>
+	      Integration:
+	    </th>
+	    <td><input type="text" class="topcoat-text-input" placeholder="time"
+		       value="720" name="data-integration" id="data-integration" size="10">
+	      <label for="data-integration"> minutes</label></td>
+	  </tr>
+	  <tr id="calculate-integration-row" class="hidden">
+	    <th>
+	      Sensitivity:
+	  </th>
+	  <td><input type="text" class="topcoat-text-input" placeholder="sensitivity"
+		     value="1" name="data-sensitivity" id="data-sensitivity" size="10">
+	    <label for="data-sensitivity">
+	      <input type="radio" id="data-sensitivity-units-mjy" name="data-sensitivity-units"
+		     value="flux_density" checked>
+	      <label for="data-sensitivity-units-mjy">mJy/beam</label>
+	      <input type="radio" id="data-sensitivity-units-k" name="data-sensitivity-units"
+		     value="brightness_temperature">
+	      <label for="data-sensitivity-units-k">mK</label>
+	  </label></td>
+	  <th>in:</th>
+	    <td>
+	      <input type="radio" id="data-sensitivity-mode-continuum" name="data-sensitivity-mode"
+		     value="continuum" checked>
+	      <label for="data-sensitivity-mode-continuum">Continuum</label>
+	      <input type="radio" id="data-sensitivity-mode-spectrum" name="data-sensitivity-mode"
+		     value="spectral">
+	      <label for="data-sensitivity-mode-spectrum">Spectrum</label>
+	      <input type="radio" id="data-sensitivity-mode-zoom" name="data-sensitivity-mode"
+		     value="zoom">
+	      <label for="data-sensitivity-mode-zoom">Zoom</label>
+	  </td>
+	  <th>with:</th>
+	    <td>
+	      <input type="radio" id="data-sensitivity-weather-best" name="data-sensitivity-weather"
+		     value="best">
+	      <label for="data-sensitivity-weather-best">Best</label>
+	      <input type="radio" id="data-sensitivity-weather-typical" name="data-sensitivity-weather"
+		     value="typical" checked>
+	      <label for="data-sensitivity-weather-typical">Typical</label>
+	      <input type="radio" id="data-sensitivity-weather-worst" name="data-sensitivity-weather"
+		     value="worst">
+	      <label for="data-sensitivity-weather-worst">Worst</label>
+	      <label> weather</label>
+	    </td>
+	  </tr>
+	</table>
+      </div>
+      <div class="stepProceed">
+	<button type="button" id="proceed_calculate">CALCULATE</button>
+      </div>
+    </div>
+    <div class="fullwidthStep" id="resultsarea">
+      <div class="stepTitle">Calculation Results</div>
+      <div class="stepHelp">
+	Once you press the "CALCULATE" button above, the results will be shown here,
+	or any error messages if inputs are incorrect.<br />
+	If you see that results are missing from the table below, press the "CALCULATE"
+	button again.<br />
+      </div>
+      <hr />
+      <div class="stepInput hidden" id="calculation_errors">
+	Errors found!
+	<ul id="error_list"></ul>
+      </div>
+      <div class="stepInput" id="calculation_results">
+	<div>
+	  Show results for:
+	  <input type="radio" id="data-show-bestWeather" name="show-weather"
+		 value="bestWeather">
+	  <label for="data-show-bestWeather">Best Weather</label>
+	  <input type="radio" id="data-show-typicalWeather" name="show-weather"
+		 value="typicalWeather" checked>
+	  <label for="data-show-typicalWeather">Typical Weather</label>
+	  <input type="radio" id="data-show-worstWeather" name="show-weather"
+		 value="worstWeather">
+	  <label for="data-show-worstWeather">Worst Weather</label>
+	  <span>Temperature:</span>
+	  <span id="TemperatureBest" class="bestWeather hidden"></span>
+	  <span id="TemperatureTypical" class="typicalWeather"></span>
+	  <span id="TemperatureWorst" class="worstWeather hidden"></span>
+	  <span>Pressure:</span>
+	  <span id="PressureBest" class="bestWeather hidden"></span>
+	  <span id="PressureTypical" class="typicalWeather"></span>
+	  <span id="PressureWorst" class="worstWeather hidden"></span>
+	  <span>Humidity:</span>
+	  <span id="HumidityBest" class="bestWeather hidden"></span>
+	  <span id="HumidityTypical" class="typicalWeather"></span>
+	  <span id="HumidityWorst" class="worstWeather hidden"></span>
+	</div>
+	<table class="summaryResults">
+	  <tr>
+	    <th>Number of antennas:</th>
+	    <td id="obsNumAntennas"></td>
+	  </tr>
+	  <tr>
+	    <th>Number of baselines:</th>
+	    <td id="obsNumBaselines"></td>
+	  </tr>
+	  <tr>
+	    <th>Array Configuration:</th>
+	    <td id="obsArrayConfig"></td>
+	  </tr>
+	  <tr>
+	    <th>Maximum Baseline Length:</th>
+	    <td id="obsMaxBaselineLength"></td>
+	  </tr>
+
+	</table>
+	
+	<table class="bandResults">
+	  <thead>
+	    <tr>
+	      <th></th>
+	      <th id="band1ResultsHeader" class="band1">Band 1</th>
+	      <th id="band2ResultsHeader" class="band2">Band 2</th>
+	      <th id="band3ResultsHeader" class="band3">Band 3</th>
+	      <th id="band4ResultsHeader" class="band4">Band 4</th>
+	    </tr>
+	  </thead>
+	  <tbody>
+	    <tr>
+	      <th>Central Frequency</th>
+	      <td id="band1CentralFrequency" class="band1"></td>
+	      <td id="band2CentralFrequency" class="band2"></td>
+	      <td id="band3CentralFrequency" class="band3"></td>
+	      <td id="band4CentralFrequency" class="band4"></td>
+	    </tr>
+	    <tr>
+	      <th>Integration Time</th>
+	      <td id="band1IntegrationTime" class="band1"></td>
+	      <td id="band2IntegrationTime" class="band2"></td>
+	      <td id="band3IntegrationTime" class="band3"></td>
+	      <td id="band4IntegrationTime" class="band4"></td>
+	    </tr>
+	    <tr>
+	      <th>Effective Bandwidth</th>
+	      <td id="band1Bandwidth" class="band1"></td>
+	      <td id="band2Bandwidth" class="band2"></td>
+	      <td id="band3Bandwidth" class="band3"></td>
+	      <td id="band4Bandwidth" class="band4"></td>
+	    </tr>
+	    <tr>
+	      <th>Antenna Efficiency</th>
+	      <td id="band1AntennaEfficiency" class="band1"></td>
+	      <td id="band2AntennaEfficiency" class="band2"></td>
+	      <td id="band3AntennaEfficiency" class="band3"></td>
+	      <td id="band4AntennaEfficiency" class="band4"></td>
+	    </tr>
+	    <tr>
+	      <th>System Temperature</th>
+	      <td id="band1SystemTemperatureBest" class="band1 bestWeather hidden"></td>
+	      <td id="band1SystemTemperatureTypical" class="band1 typicalWeather"></td>
+	      <td id="band1SystemTemperatureWorst" class="band1 worstWeather hidden"></td>
+	      <td id="band2SystemTemperatureBest" class="band2 bestWeather hidden"></td>
+	      <td id="band2SystemTemperatureTypical" class="band2 typicalWeather"></td>
+	      <td id="band2SystemTemperatureWorst" class="band2 worstWeather hidden"></td>
+	      <td id="band3SystemTemperatureBest" class="band3 bestWeather hidden"></td>
+	      <td id="band3SystemTemperatureTypical" class="band3 typicalWeather"></td>
+	      <td id="band3SystemTemperatureWorst" class="band3 worstWeather hidden"></td>
+	      <td id="band4SystemTemperatureBest" class="band4 bestWeather hidden"></td>
+	      <td id="band4SystemTemperatureTypical" class="band4 typicalWeather"></td>
+	      <td id="band4SystemTemperatureWorst" class="band4 worstWeather hidden"></td>
+	    </tr>
+	    <tr>
+	      <th>Antenna Sensitivity</th>
+	      <td id="band1AntennaSensitivityBest" class="band1 bestWeather hidden"></td>
+	      <td id="band1AntennaSensitivityTypical" class="band1 typicalWeather"></td>
+	      <td id="band1AntennaSensitivityWorst" class="band1 worstWeather hidden"></td>
+	      <td id="band2AntennaSensitivityBest" class="band2 bestWeather hidden"></td>
+	      <td id="band2AntennaSensitivityTypical" class="band2 typicalWeather"></td>
+	      <td id="band2AntennaSensitivityWorst" class="band2 worstWeather hidden"></td>
+	      <td id="band3AntennaSensitivityBest" class="band3 bestWeather hidden"></td>
+	      <td id="band3AntennaSensitivityTypical" class="band3 typicalWeather"></td>
+	      <td id="band3AntennaSensitivityWorst" class="band3 worstWeather hidden"></td>
+	      <td id="band4AntennaSensitivityBest" class="band4 bestWeather hidden"></td>
+	      <td id="band4AntennaSensitivityTypical" class="band4 typicalWeather"></td>
+	      <td id="band4AntennaSensitivityWorst" class="band4 worstWeather hidden"></td>
+	    </tr>
+	    <tr>
+	      <th>Array Sensitivity</th>
+	      <td id="band1ArraySensitivityBest" class="band1 bestWeather hidden"></td>
+	      <td id="band1ArraySensitivityTypical" class="band1 typicalWeather"></td>
+	      <td id="band1ArraySensitivityWorst" class="band1 worstWeather hidden"></td>
+	      <td id="band2ArraySensitivityBest" class="band2 bestWeather hidden"></td>
+	      <td id="band2ArraySensitivityTypical" class="band2 typicalWeather"></td>
+	      <td id="band2ArraySensitivityWorst" class="band2 worstWeather hidden"></td>
+	      <td id="band3ArraySensitivityBest" class="band3 bestWeather hidden"></td>
+	      <td id="band3ArraySensitivityTypical" class="band3 typicalWeather"></td>
+	      <td id="band3ArraySensitivityWorst" class="band3 worstWeather hidden"></td>
+	      <td id="band4ArraySensitivityBest" class="band4 bestWeather hidden"></td>
+	      <td id="band4ArraySensitivityTypical" class="band4 typicalWeather"></td>
+	      <td id="band4ArraySensitivityWorst" class="band4 worstWeather hidden"></td>
+	    </tr>
+	    <tr>
+	      <td colspan="5">
+		<span class="tableDividerLabel">Continuum Sensitivites</span>
+		<table class="tableDividerParams">
+		  <tr>
+		    <th>Image Weighting:</th>
+		    <td id="continuumWeightingType"></td>
+		  </tr>
+		  <tr>
+		    <th>Image Weighting Factor:</th>
+		    <td><span id="continuumWeightingFactor"></span> x Natural</td>
+		  </tr>
+		</table>
+	      </td>
+	    </tr>
+	    <tr>
+	      <th>RMS Noise Level</th>
+	      <td id="band1ContinuumRMSBest" class="band1 bestWeather hidden"></td>
+	      <td id="band1ContinuumRMSTypical" class="band1 typicalWeather"></td>
+	      <td id="band1ContinuumRMSWorst" class="band1 worstWeather hidden"></td>
+	      <td id="band2ContinuumRMSBest" class="band2 bestWeather hidden"></td>
+	      <td id="band2ContinuumRMSTypical" class="band2 typicalWeather"></td>
+	      <td id="band2ContinuumRMSWorst" class="band2 worstWeather hidden"></td>
+	      <td id="band3ContinuumRMSBest" class="band3 bestWeather hidden"></td>
+	      <td id="band3ContinuumRMSTypical" class="band3 typicalWeather"></td>
+	      <td id="band3ContinuumRMSWorst" class="band3 worstWeather hidden"></td>
+	      <td id="band4ContinuumRMSBest" class="band4 bestWeather hidden"></td>
+	      <td id="band4ContinuumRMSTypical" class="band4 typicalWeather"></td>
+	      <td id="band4ContinuumRMSWorst" class="band4 worstWeather hidden"></td>
+	    </tr>
+	    <tr>
+	      <th>Brightness Temperature Sensitivity</th>
+	      <td id="band1ContinuumBTSBest" class="band1 bestWeather hidden"></td>
+	      <td id="band1ContinuumBTSTypical" class="band1 typicalWeather"></td>
+	      <td id="band1ContinuumBTSWorst" class="band1 worstWeather hidden"></td>
+	      <td id="band2ContinuumBTSBest" class="band2 bestWeather hidden"></td>
+	      <td id="band2ContinuumBTSTypical" class="band2 typicalWeather"></td>
+	      <td id="band2ContinuumBTSWorst" class="band2 worstWeather hidden"></td>
+	      <td id="band3ContinuumBTSBest" class="band3 bestWeather hidden"></td>
+	      <td id="band3ContinuumBTSTypical" class="band3 typicalWeather"></td>
+	      <td id="band3ContinuumBTSWorst" class="band3 worstWeather hidden"></td>
+	      <td id="band4ContinuumBTSBest" class="band4 bestWeather hidden"></td>
+	      <td id="band4ContinuumBTSTypical" class="band4 typicalWeather"></td>
+	      <td id="band4ContinuumBTSWorst" class="band4 worstWeather hidden"></td>
+	    </tr>
+	    <tr>
+	      <th>Primary Beam FWHM</th>
+	      <td id="band1PrimaryBeamFWHM" class="band1"></td>
+	      <td id="band2PrimaryBeamFWHM" class="band2"></td>
+	      <td id="band3PrimaryBeamFWHM" class="band3"></td>
+	      <td id="band4PrimaryBeamFWHM" class="band4"></td>
+	    </tr>
+	    <tr>
+	      <th>Synthesised Beam FWHM</th>
+	      <td class="band1"><span id="band1SynthesisedBeamFWHM1"></span> x
+		<span id="band1SynthesisedBeamFWHM2"></span></td>
+	      <td class="band2"><span id="band2SynthesisedBeamFWHM1"></span> x
+		<span id="band2SynthesisedBeamFWHM2"></span></td>
+	      <td class="band3"><span id="band3SynthesisedBeamFWHM1"></span> x
+		<span id="band3SynthesisedBeamFWHM2"></span></td>
+	      <td class="band4"><span id="band4SynthesisedBeamFWHM1"></span> x
+		<span id="band4SynthesisedBeamFWHM2"></span></td>
+	    </tr>
+	    <tr>
+	      <td colspan="5">
+		<span class="tableDividerLabel">Spectral Sensitivites</span>
+		<table class="tableDividerParams">
+		  <tr>
+		    <th>Spectral Resolution:</th>
+		    <td id="spectralChannelResolution"></td>
+		  </tr>
+		</table>
+	      </td>
+	    </tr>
+	    <tr>
+	      <th>RMS Noise Level</th>
+	      <td id="band1SpectralRMSBest" class="band1 bestWeather hidden"></td>
+	      <td id="band1SpectralRMSTypical" class="band1 typicalWeather"></td>
+	      <td id="band1SpectralRMSWorst" class="band1 worstWeather hidden"></td>
+	      <td id="band2SpectralRMSBest" class="band2 bestWeather hidden"></td>
+	      <td id="band2SpectralRMSTypical" class="band2 typicalWeather"></td>
+	      <td id="band2SpectralRMSWorst" class="band2 worstWeather hidden"></td>
+	      <td id="band3SpectralRMSBest" class="band3 bestWeather hidden"></td>
+	      <td id="band3SpectralRMSTypical" class="band3 typicalWeather"></td>
+	      <td id="band3SpectralRMSWorst" class="band3 worstWeather hidden"></td>
+	      <td id="band4SpectralRMSBest" class="band4 bestWeather hidden"></td>
+	      <td id="band4SpectralRMSTypical" class="band4 typicalWeather"></td>
+	      <td id="band4SpectralRMSWorst" class="band4 worstWeather hidden"></td>
+	    </tr>
+	    <tr>
+	      <th>Brightness Temperature Sensitivity</th>
+	      <td id="band1SpectralBTSBest" class="band1 bestWeather hidden"></td>
+	      <td id="band1SpectralBTSTypical" class="band1 typicalWeather"></td>
+	      <td id="band1SpectralBTSWorst" class="band1 worstWeather hidden"></td>
+	      <td id="band2SpectralBTSBest" class="band2 bestWeather hidden"></td>
+	      <td id="band2SpectralBTSTypical" class="band2 typicalWeather"></td>
+	      <td id="band2SpectralBTSWorst" class="band2 worstWeather hidden"></td>
+	      <td id="band3SpectralBTSBest" class="band3 bestWeather hidden"></td>
+	      <td id="band3SpectralBTSTypical" class="band3 typicalWeather"></td>
+	      <td id="band3SpectralBTSWorst" class="band3 worstWeather hidden"></td>
+	      <td id="band4SpectralBTSBest" class="band4 bestWeather hidden"></td>
+	      <td id="band4SpectralBTSTypical" class="band4 typicalWeather"></td>
+	      <td id="band4SpectralBTSWorst" class="band4 worstWeather hidden"></td>
+	    </tr>
+	    <tr>
+	      <th>Velocity Width</th>
+	      <td id="band1VelocityWidth" class="band1"></td>
+	      <td id="band2VelocityWidth" class="band2"></td>
+	      <td id="band3VelocityWidth" class="band3"></td>
+	      <td id="band4VelocityWidth" class="band4"></td>
+	    </tr>
+	    <tr>
+	      <th>Velocity Resolution</th>
+	      <td id="band1VelocityResolution" class="band1"></td>
+	      <td id="band2VelocityResolution" class="band2"></td>
+	      <td id="band3VelocityResolution" class="band3"></td>
+	      <td id="band4VelocityResolution" class="band4"></td>
+	    </tr>
+	    <tr>
+	      <th>Sensitivity Plot</th>
+	      <td class="band1">
+		<a href="" id="band1SensPlotAnchor" target="_blank">
+		  <img src="" id="band1SensPlotImg" class="sensPlotImg">
+		</a>
+	      </td>
+	      <td class="band2">
+		<a href="" id="band2SensPlotAnchor" target="_blank">
+		  <img src="" id="band2SensPlotImg" class="sensPlotImg">
+		</a>
+	      </td>
+	      <td class="band3">
+		<a href="" id="band3SensPlotAnchor" target="_blank">
+		  <img src="" id="band3SensPlotImg" class="sensPlotImg">
+		</a>
+	      </td>
+	      <td class="band4">
+		<a href="" id="band4SensPlotAnchor" target="_blank">
+		  <img src="" id="band4SensPlotImg" class="sensPlotImg">
+		</a>
+	      </td>
+	    </tr>
+	  </tbody>
+	  <tbody id="zoom_body">
+	    
+	  </tbody>
+	</table>
+      </div>
+  </body>
+  <script src="bigcat_senscalc.js"></script>
+</html>
