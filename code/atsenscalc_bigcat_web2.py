@@ -90,7 +90,7 @@ if __name__ == "__main__":
 
     # The calculator will determine the time required to reach the
     # target sensitivity.
-    fargs['calculate_time'] = ("calculate_time" in form)
+    fargs['calculate_time'] = bool(form.get("calculate_time"))
     
     # The declination of the source (decimal degrees).
     # Default -30.
@@ -163,7 +163,7 @@ if __name__ == "__main__":
         fargs['restfreq'] = float(form['restfreq'])
 
     # Flag known RFI-affected regions of the continuum spectrum.
-    fargs['rfi'] = ("rfi" in form)
+    fargs['rfi'] = bool(form.get("rfi"))
 
     # The number of continuum spectral channels to bin together in the
     # output.
@@ -199,31 +199,31 @@ if __name__ == "__main__":
         fargs['target'] = 0.0
 
     # The target sensitivity is for the continuum image.
-    fargs['target_continuum'] = ("target_continuum" in form)
+    fargs['target_continuum'] = bool(form.get("target_continuum"))
 
     # The target sensitivity is for the spectral RMS in the continuum band.
-    fargs['target_spectral'] = ("target_spectral" in form)
+    fargs['target_spectral'] = bool(form.get("target_spectral"))
 
     # The target sensitivity is for the spectral RMS in a typical zoom band.
-    fargs['target_zoom'] = ("target_zoom" in form)
+    fargs['target_zoom'] = bool(form.get("target_zoom"))
 
     # The target sensitivity is for the spectral RMS in the specific zoom band.
-    fargs['target_specific_zoom'] = ("target_specific_zoom" in form)
+    fargs['target_specific_zoom'] = bool(form.get("target_specific_zoom"))
 
     # The target sensitivity is specified as a flux density in mJy.
-    fargs['target_flux_density'] = ("target_flux_density" in form)
+    fargs['target_flux_density'] = bool(form.get("target_flux_density"))
 
     # The target sensitivity is specified as a brightness temperature in mK.
-    fargs['target_brightness_temperature'] = ("target_brightness_temperature" in form)
+    fargs['target_brightness_temperature'] = bool(form.get("target_brightness_temperature"))
 
     # The target sensitivity is to be obtained in the best weather conditions.
-    fargs['target_best'] = ("target_best" in form)
+    fargs['target_best'] = bool(form.get("target_best"))
     
     # The target sensitivity is to be obtained in typical weather conditions.
-    fargs['target_typical'] = ("target_typical" in form)
+    fargs['target_typical'] = bool(form.get("target_typical"))
 
     # The target sensitivity is to be obtained in the worst weather conditions.
-    fargs['target_worst'] = ("target_worst" in form)
+    fargs['target_worst'] = bool(form.get("target_worst"))
 
     # The image weighting scheme [ "R2", "R1", "R0", "R-1", "R-2" ].
     # Default "R2".
