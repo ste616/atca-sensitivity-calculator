@@ -35,9 +35,9 @@ frequencyBands = {
     # read to get Tsys information.
     '16cm': { 'low': 1730, 'high': 2999,
               'tsys': "systemps/ca02_21cm_x_polarisation.avg" },
-    '4cm': { 'low': 4928, 'high': 10928,
+    '4cm': { 'low': 4928, 'high': 11328,
              'tsys': "systemps/ca02_4cm_prodhorn.avg" },
-    '15mm': { 'low': 16000, 'high': 25000,
+    '15mm': { 'low': 15960, 'high': 25312,
               'tsys': "systemps/12mm_recvtemps.avg" },
     '7mm': { 'low': 30000, 'high': 50000,
              'tsys': "systemps/ca02_7mm.avg" },
@@ -46,8 +46,8 @@ frequencyBands = {
 }
 sideBands = {
     # Which sideband is used per frequency range.
-    'USB': [ [ 4928, 10928 ], [ 41000, 50000 ], [ 97800, 104785 ] ],
-    'LSB': [ [ 1730, 2999 ], [ 16000, 25000 ], [ 30000, 40999 ],
+    'USB': [ [ 4928, 11328 ], [ 41000, 50000 ], [ 97800, 104785 ] ],
+    'LSB': [ [ 1730, 2999 ], [ 15960, 25312 ], [ 30000, 40999 ],
              [ 83857, 97799 ] ]
 }
 #continuumBandwidth = 1920.0 # MHz bandwidth of the continuum bands.
@@ -607,6 +607,10 @@ def plotTemplate(t, e, outname):
     plt.savefig(outname)
 
 def plotSpectrum(template, conditions, outname):
+    cprim = conditions[0]
+    if len(template[cprim]['centreFrequency']) > 20000:
+        return
+    
     # Plot the template spectrum we are passed with frequency on the x-axis.
     # Initialise the plot.
     plt.clf()
@@ -621,7 +625,7 @@ def plotSpectrum(template, conditions, outname):
         ax.plot(template[c]['centreFrequency'], template[c]['value'], colours[i], label=c)
 
     # Set the x-axis limits to be tight on the actual frequency range.
-    plt.xlim(template[c]['centreFrequency'][0], template[c]['centreFrequency'][-1])
+    plt.xlim(template[cprim]['centreFrequency'][0], template[cprim]['centreFrequency'][-1])
     plt.xlabel("Frequency [MHz]")
     plt.ylabel("RMS noise level [mJy/beam]")
 
@@ -682,7 +686,8 @@ def calculateSensitivity(rmsTemplate, nAnts, args):
         rmsSpectral = rmsTotal / rmsN
         totalBandwidth = rmsN * rmsTemplate['channelWidth']
         rmsContinuum = rmsSpectral / math.sqrt(float(rmsN))
-        rmsZoom = rmsSpectral * math.sqrt(float(args.zoom_channels))
+        continuumChannelsPerZoom = int(float(args.zoom_bandwidth) / (128.0 / float(args.subband_channels)))
+        rmsZoom = rmsSpectral * math.sqrt(float(args.zoom_channels) / float(continuumChannelsPerZoom))
     else:
         rmsSpectral = None
         totalBandwidth = None
