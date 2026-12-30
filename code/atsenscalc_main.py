@@ -27,8 +27,32 @@ import json
 import numpy as np
 import atsenscalc_routines as sens
 
+VALID_SEASONS = {
+    'JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN',
+    'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC',
+    'SUMMER', 'AUTUMN', 'WINTER', 'SPRING',
+    'APRS', 'OCTS', 'ANNUAL'
+}
+
+def _require_finite(val, name):
+    if not math.isfinite(val):
+        raise sens.CalcError("%s must be a finite number." % name)
+
 def checkArguments(args):
     cargs = vars(args)
+    for key in ('ellimit', 'halimit', 'ha_middle', 'dec', 'integration',
+                'per_ha', 'per_freq', 'target'):
+        if key in cargs and cargs[key] is not None:
+            _require_finite(float(cargs[key]), key)
+    for key in ('frequency', 'zoomfreq', 'restfreq', 'ha_min', 'ha_max'):
+        if key in cargs and cargs[key] is not None:
+            _require_finite(float(cargs[key]), key)
+
+    if args.season not in VALID_SEASONS:
+        raise sens.CalcError("Invalid atmospheric season.")
+    if args.per_freq < 1.0 or args.per_freq > 1000.0:
+        raise sens.CalcError("Atmosphere frequency spacing must be between 1 and 1000 MHz.")
+
     # Check the frequency exists and is within a known band.
     if 'frequency' in cargs:
         b = sens.frequencyBand(int(args.frequency))
@@ -71,8 +95,8 @@ def checkArguments(args):
         raise sens.CalcError("Integration time must be greater than 0 minutes.")
 
     # Check the number of integrations per hour angle is reasonable.
-    if (args.per_ha <= 0):
-        raise sens.CalcError("Number of integrations per hour angle is invalid.")
+    if (args.per_ha <= 0 or args.per_ha > 60.0):
+        raise sens.CalcError("Number of integrations per hour angle must be between 0 and 60.")
 
     # Check for a specified rest frequency.
     if ('restfreq' in cargs and args.restfreq is not None):
@@ -171,7 +195,7 @@ def main(args):
         if (args.human_readable):
             print("FATAL: ", c.value)
         else:
-            print('{ "error": "%s" }' % c.value)
+            print(json.dumps({"error": str(c.value)}))
         sys.exit(-1)
 
     # The number of antenna and baselines.
@@ -212,7 +236,7 @@ def main(args):
         if (args.human_readable):
             print ("FATAL: ", c.value)
         else:
-            print ('{ "error": "%s" }' % c.value)
+            print (json.dumps({"error": str(c.value)}))
         sys.exit(-1)
 
     # Get the lengths of the baselines and determine the maximum baseline length.
@@ -223,7 +247,7 @@ def main(args):
         if (args.human_readable):
             print ("FATAL: ", c.value)
         else:
-            print ('{ "error": "%s" }' % c.value)
+            print (json.dumps({"error": str(c.value)}))
         sys.exit(-1)
     maxBaselineLength = baselineLengths['track']
     if (args.ca06):
@@ -327,7 +351,7 @@ def main(args):
         if (args.human_readable):
             print ("FATAL: ", c.value)
         else:
-            print ('{ "error": "%s" }' % c.value)
+            print (json.dumps({"error": str(c.value)}))
         sys.exit(-1)
     # Use the raw Tsys to fill in the required templates.
     sens.templateFill(cacheTsys, workArea['continuum'])

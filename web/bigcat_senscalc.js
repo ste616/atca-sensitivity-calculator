@@ -1534,6 +1534,26 @@ function checkCalculating() {
     }
 }
 
+function showCalculationError(bandnum, message) {
+    var errBox = document.getElementById("calculation_errors");
+    var errList = document.getElementById("error_list");
+    if (!errBox || !errList) {
+	return;
+    }
+    var fullMsg = (bandnum ? ("Band " + bandnum + ": ") : "") + String(message);
+    for (var i = 0; i < errList.children.length; i++) {
+	if (errList.children[i].textContent === fullMsg) {
+	    errBox.classList.remove("hidden");
+	    return;
+	}
+    }
+    var eli = document.createElement("li");
+    eli.textContent = fullMsg;
+    errList.appendChild(eli);
+    errBox.classList.remove("hidden");
+    errBox.scrollIntoView();
+}
+
 function bandFiller(bandnum, zoomnum, genZoom) {
     return function(jsonResponse) {
 	console.log(jsonResponse);
@@ -1541,6 +1561,14 @@ function bandFiller(bandnum, zoomnum, genZoom) {
 	var bname = "band" + bandnum
 	pageGlobals.currentlyCalculating[bname] -= 1;
 	checkCalculating();
+
+	if (!jsonResponse || ("error" in jsonResponse)) {
+	    showCalculationError(
+		bandnum,
+		(jsonResponse && jsonResponse.error) ? jsonResponse.error : "Invalid response from calculator."
+	    );
+	    return;
+	}
 	
 	for (var i = 0; i < bandResultMap.length; i++) {
 	    var brm = bandResultMap[i];
@@ -1581,23 +1609,46 @@ function bandFiller(bandnum, zoomnum, genZoom) {
     return fetch_retry(url, options, n - 1);
 });*/
 
-const fetch_retry = (url, options, n) => fetch(url, options).then(function(resp) {
-    try {
-	console.log("Turning response into JSON");
-	if (resp.ok) {
-	    let jresp = resp.json();
-	    return jresp;
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function fetch_retry(url, options, maxRetries = 4, timeoutMs = 30000) {
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+	const controller = new AbortController();
+	const timer = setTimeout(() => controller.abort(), timeoutMs);
+	try {
+	    const resp = await fetch(url, { ...options, signal: controller.signal });
+	    if (resp.ok) {
+		const text = await resp.text();
+		if (text.trim()) {
+		    try {
+			return JSON.parse(text); // Valid results OR {"error": "..."} -> don't retry
+		    } catch (_) {
+			// Empty/HTML/truncated 200 OK -> fall through and retry
+		    }
+		}
+	    } else if (resp.status < 500 && resp.status !== 429) {
+		const err = new Error("HTTP " + resp.status + " " + resp.statusText);
+		err.noRetry = true;
+		throw err;
+	    }
+	} catch (err) {
+	    if (err && err.noRetry) {
+		throw err;
+	    }
+	    if (attempt === maxRetries) {
+		throw err;
+	    }
+	} finally {
+	    clearTimeout(timer);
 	}
-    } catch (error) {
-	console.log("JSON error encountered");
+	if (attempt < maxRetries) {
+	    const delay = (1000 * Math.pow(2, attempt)) + Math.random() * 500;
+	    console.log("Request incomplete, retrying in " + Math.round(delay) + " ms...");
+	    await sleep(delay);
+	}
     }
-    if (n < 1) {
-	throw new Error("Retries exhausted");
-    }
-    console.log("Error encountered, retrying...");
-    //console.log(error);
-    return fetch_retry(url, options, n - 1);
-});
+    throw new Error("Server did not return a valid response after multiple attempts.");
+}
 
 async function calcBand(bandnum) {
     // Check if the band is enabled first.
@@ -1682,17 +1733,19 @@ async function calcBand(bandnum) {
 	checkCalculating();
 	var calcResponse = await fetch_retry(calcScriptUrl, {
 	    method: "POST", body: JSON.stringify(reqpack)
-	}, 5)/*.then((response) => 
-	    response.json()
-	)*/.then(bandFiller(bandnum, zshow, pageGlobals.generalZoomsRequired)).
+	}, 4, 30000).then(bandFiller(bandnum, zshow, pageGlobals.generalZoomsRequired)).
 	    catch(err => {
 		pageGlobals.currentlyCalculating[calckey] -= 1;
 		checkCalculating();
+		showCalculationError(
+		    bandnum,
+		    (err && err.message) ? err.message : "Calculation request failed."
+		);
 	    });
     }
 }
 
-function commenceCalculation() {
+async function commenceCalculation() {
 
     // Do some checks first.
     var errorFound = false;
@@ -1983,10 +2036,10 @@ function commenceCalculation() {
 	    }
 	}
 	
-	// We now do the calculation, and hide the error box.
+	// We now do the calculation sequentially per band to avoid overloading the CGI server.
 	document.getElementById("calculation_errors").classList.add("hidden");
 	for (var i = 1; i <= 4; i++) {
-	    calcBand(i);
+	    await calcBand(i);
 	}
     }
 

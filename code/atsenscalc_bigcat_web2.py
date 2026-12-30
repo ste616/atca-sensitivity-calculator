@@ -43,12 +43,32 @@ class Struct:
     def __iter__(self):
         return iter(self.__dict__.items())
 
+MAX_REQUEST_BYTES = 65536
+
+def _reject_non_finite(token):
+    raise ValueError("Non-finite JSON constant not allowed: %s" % token)
+
+def _emit_error(message):
+    sys.stdout.write("Content-type: text/json\r\n\r\n")
+    sys.stdout.write(json.dumps({"error": message}) + "\n")
+    sys.stdout.flush()
+    sys.exit(-1)
+
 if __name__ == "__main__":
-    # Get the form values.
-    #form = cgi.FieldStorage()
-    content_length = int(os.environ.get("CONTENT_LENGTH", 0))
+    # Get the form values with size and JSON validation.
+    try:
+        content_length = int(os.environ.get("CONTENT_LENGTH", 0))
+    except ValueError:
+        _emit_error("Invalid Content-Length header.")
+    if content_length < 0 or content_length > MAX_REQUEST_BYTES:
+        _emit_error("Request body too large or invalid.")
     raw_body = sys.stdin.read(content_length)
-    form = json.loads(raw_body)
+    try:
+        form = json.loads(raw_body, parse_constant=_reject_non_finite)
+    except ValueError:
+        _emit_error("Invalid JSON request body.")
+    if not isinstance(form, dict):
+        _emit_error("JSON request body must be an object.")
 
     # Set up the temporary argument dictionary. This is done in the same
     # order as in the command line version of the calculator.
